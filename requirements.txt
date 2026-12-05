@@ -1,0 +1,16 @@
+# Core local retrieval, evaluation & testing (runs on CPU / Windows / Linux)
+numpy>=1.23.0
+requests>=2.28.0
+pytest>=7.0.0
+
+# Optional high-concurrency ASGI server backend (auto-detected if installed)
+fastapi>=0.104.0; python_version >= "3.9"
+uvicorn>=0.24.0; python_version >= "3.9"
+
+# Stage 2-4 Linux GPU Training Stack (install on A40 / A800 server)
+# torch>=2.4.0
+# transformers>=4.51.0
+# datasets>=2.18.0
+# pyarrow>=15.0.0
+# vllm>=0.8.0
+# verl>=0.2.0

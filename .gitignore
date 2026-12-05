@@ -54,7 +54,8 @@ data/index/
 *.key
 secrets.json
 
-# IDE & OS
+# IDE, test cache & OS
+.pytest_cache/
 .vscode/
 .idea/
 .DS_Store
