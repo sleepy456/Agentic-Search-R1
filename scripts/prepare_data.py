@@ -72,8 +72,8 @@ def _prepare_hf(
     passage_pairs: List[Tuple[str, str]] = []
 
     if hotpot_train > 0 or hotpot_val > 0:
-        print("[1/3] Loading `hotpot_qa` (`distractor`) from HuggingFace...")
-        hp = load_dataset("hotpot_qa", "distractor")
+        print("[1/3] Loading `hotpotqa/hotpot_qa` (`distractor`) from HuggingFace...")
+        hp = load_dataset("hotpotqa/hotpot_qa", "distractor")
         hp_train_ds = hp["train"].shuffle(seed=seed)
         hp_val_ds = hp["validation"].shuffle(seed=seed)
 
@@ -106,8 +106,8 @@ def _prepare_hf(
             )
 
     if nq_train > 0 or nq_val > 0:
-        print("[2/3] Loading `nq_open` from HuggingFace...")
-        nq = load_dataset("nq_open")
+        print("[2/3] Loading `google-research-datasets/nq_open` from HuggingFace...")
+        nq = load_dataset("google-research-datasets/nq_open")
         nq_train_ds = nq["train"].shuffle(seed=seed)
         nq_val_ds = nq["validation"].shuffle(seed=seed)
 
