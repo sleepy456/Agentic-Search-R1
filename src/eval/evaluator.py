@@ -255,7 +255,7 @@ def run_single_example(
     retriever: Optional[Any] = None,
     topk: int = 3,
     max_turns: int = 4,
-    max_new_tokens_per_turn: int = 384,
+    max_new_tokens_per_turn: int = 1024,
     use_chatml_wrapper: bool = True,
     reward_config: RewardConfig = RewardConfig(),
     index: int = 0,
@@ -309,11 +309,15 @@ def run_single_example(
                 assistant_chunks.append(obs_text)
                 running_prompt += obs_text
             else:
-                # Model failed to emit a valid `<search>` or `<answer>` -> nudge final answer if turns remain
+                # Model failed to emit a valid `<search>` or `<answer>` (e.g. `<think>` truncated).
+                # Append a plain-text continuation nudge to `running_prompt` ONLY (never inject fake
+                # `<information>` tags into `assistant_chunks`, which would cause false-positive
+                # `fabricated_info` detections in `analyze_trajectory`!).
                 if not is_last_turn:
-                    nudge = "\n<information>Invalid action format. Please summarize your final answer inside <answer> and </answer>.</information>\n"
-                    assistant_chunks.append(nudge)
-                    running_prompt += nudge
+                    running_prompt += (
+                        "\n</think>\nPlease output either a concise <search>query</search> "
+                        "or your final <answer>answer</answer>.\n"
+                    )
         assistant_trace = "".join(assistant_chunks)
 
     else:
@@ -371,7 +375,7 @@ def evaluate_dataset(
     retriever: Optional[Any] = None,
     topk: int = 3,
     max_turns: int = 4,
-    max_new_tokens_per_turn: int = 768,
+    max_new_tokens_per_turn: int = 1024,
     use_chatml_wrapper: bool = True,
     output_jsonl: Optional[Path | str] = None,
     log_every: int = 0,

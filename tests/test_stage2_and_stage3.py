@@ -124,3 +124,33 @@ def test_stage3_verl_reward_bridge_and_yaml_config() -> None:
     partial_traj = "<think> Close alias. </think>\n<answer> London University 1826 </answer>"
     assert verl_compute_score_em("hotpotqa", partial_traj, {"target": ["1826"]}) == 0.0
     assert verl_compute_score_shaped("hotpotqa", partial_traj, {"target": ["1826"]}) > 0.15
+
+
+def test_truncated_think_turn_does_not_trigger_false_positive_fabricated_info() -> None:
+    """Regression test: if Turn 1 is truncated inside `<think>` without `</search>`, the evaluator's
+    recovery nudge must NEVER pollute `trajectory_text` with un-paired `<information>` tags.
+    """
+    from src.eval import CallableBackend, run_single_example
+
+    bm25 = BM25Index.from_jsonl(REPO_ROOT / "data" / "sample_corpus.jsonl", cache_size=64)
+    retriever = LocalRetrieverClient(bm25, default_topk=2)
+
+    calls = {"n": 0}
+
+    def _truncated_then_answer(prompt: str, stops: list[str], max_tok: int) -> str:
+        del prompt, stops, max_tok
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return "<think> Rambling long thought that gets cut off before closing tag..."
+        return "<think> Short recovery. </think>\n<answer> 1826 </answer>"
+
+    res = run_single_example(
+        question="When was UCL founded?",
+        gold_targets=["1826"],
+        backend=CallableBackend(_truncated_then_answer),
+        mode="search_r1",
+        retriever=retriever,
+        max_turns=3,
+    )
+    assert res.em == 1.0
+    assert res.fabricated_info is False
