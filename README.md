@@ -8,7 +8,7 @@
 - [x] **Stage 1**: 轻量级本地检索服务（向量化倒排 BM25 + 组采样 LRU 缓存）与多轮 `<search>` / `<information>` 协议及 `info_loss_mask` 张量打包闭环验证
 - [ ] **Stage 2**: 基于 `Qwen3-4B` 的多跳问答数据预处理与 Baseline 零样本/SFT 评测（NQ / HotpotQA 子集）
 - [ ] **Stage 3**: 基于 `veRL` 的多轮 GRPO 训练管线复现与 Retrieved Token Masking 消融
-- [ ] **Stage 4**: 奖励函数改进实验（结果 EM/F1 + 结构化格式门控 + 冗余检索步数惩罚）与训练动态分析
+- [ ] **Stage 4**: 奖励函数改进实验（代码已就绪：`src/rewards/qa_rewards.py` 实现 `0.7 EM + 0.3 F1` + 防伪造 `<information>` 门控 + Jaccard 重复查询惩罚；待上卡完成消融训练对比）
 
 ## Directory Structure
 
@@ -25,9 +25,11 @@ Agentic-Search-R1/
 │   ├── rewards/              # 多目标奖励函数（EM/F1、格式校验、检索效率惩罚）
 │   └── eval/                 # 自动化评测与 Bad Case 统计分析
 ├── tests/
-│   └── test_stage1_retriever.py
+│   ├── test_stage1_retriever.py
+│   └── test_rewards.py
 └── docs/
-    └── stage1_architecture_notes.md
+    ├── stage1_architecture_notes.md
+    └── reward_design_notes.md
 ```
 
 ## Quickstart (Stage 1 Verification)
