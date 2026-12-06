@@ -165,6 +165,9 @@ class HFTransformersBackend:
                 **inputs,
                 max_new_tokens=int(max_new_tokens),
                 do_sample=False,
+                temperature=None,
+                top_p=None,
+                top_k=None,
                 pad_token_id=tokenizer.eos_token_id,
                 stopping_criteria=criteria,
             )
@@ -351,14 +354,16 @@ def evaluate_dataset(
     retriever: Optional[Any] = None,
     topk: int = 3,
     max_turns: int = 4,
-    max_new_tokens_per_turn: int = 384,
+    max_new_tokens_per_turn: int = 768,
     use_chatml_wrapper: bool = True,
     output_jsonl: Optional[Path | str] = None,
+    log_every: int = 0,
 ) -> tuple[EvalSummary, List[SampleEvalResult]]:
     """Run evaluation across a dataset split and optionally save per-sample JSONL diagnostics."""
     if not records:
         raise ValueError("Cannot evaluate an empty record list.")
 
+    total_count = len(records)
     results: List[SampleEvalResult] = []
     for idx, rec in enumerate(records):
         question, targets, source = _extract_question_and_targets(rec)
@@ -376,6 +381,18 @@ def evaluate_dataset(
             data_source=source,
         )
         results.append(sample_res)
+        done = len(results)
+        if log_every > 0 and (done % log_every == 0 or done == total_count):
+            cur_em = sum(r.em for r in results) / done
+            cur_f1 = sum(r.f1 for r in results) / done
+            cur_s = sum(r.num_searches for r in results) / done
+            cur_ms = sum(r.latency_ms for r in results) / done
+            print(
+                f"[{mode.upper()} {done}/{total_count}] "
+                f"running_EM={cur_em:.4f} | running_F1={cur_f1:.4f} | "
+                f"avg_searches={cur_s:.2f} | avg_latency_ms={cur_ms:.1f}",
+                flush=True,
+            )
 
     n = len(results)
     summary = EvalSummary(

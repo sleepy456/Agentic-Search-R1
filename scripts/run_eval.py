@@ -122,7 +122,9 @@ def main() -> None:
     parser.add_argument("--mode", choices=["direct", "rag_single", "search_r1", "all"], default="search_r1")
     parser.add_argument("--topk", type=int, default=3)
     parser.add_argument("--max-turns", type=int, default=4)
+    parser.add_argument("--max-new-tokens", type=int, default=768)
     parser.add_argument("--max-samples", type=int, default=None)
+    parser.add_argument("--log-every", type=int, default=10)
     parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "outputs" / "eval")
     args = parser.parse_args()
 
@@ -155,7 +157,9 @@ def main() -> None:
             retriever=retriever,
             topk=args.topk,
             max_turns=args.max_turns,
+            max_new_tokens_per_turn=args.max_new_tokens,
             output_jsonl=out_file,
+            log_every=args.log_every,
         )
         print(f"[{m.upper()}] {json.dumps(asdict(summary), ensure_ascii=False)}")
 
