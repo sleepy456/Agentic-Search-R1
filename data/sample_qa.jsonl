@@ -1,0 +1,8 @@
+{"id": "demo_001", "data_source": "hotpotqa", "question": "In what year was the university attended by the director of Inception founded?", "answers": ["1826"], "hop_type": "2-hop"}
+{"id": "demo_002", "data_source": "hotpotqa", "question": "In what year did the scientific consultant of Interstellar win the Nobel Prize in Physics?", "answers": ["2017"], "hop_type": "2-hop"}
+{"id": "demo_003", "data_source": "hotpotqa", "question": "In what year was the university where the director of Parasite studied sociology founded?", "answers": ["1885", "April 1885"], "hop_type": "2-hop"}
+{"id": "demo_004", "data_source": "hotpotqa", "question": "In which city is the headquarters of the agency that operates the Sentinel-1 satellite constellation located?", "answers": ["Paris", "Paris, France"], "hop_type": "2-hop"}
+{"id": "demo_005", "data_source": "hotpotqa", "question": "In which English county is the WWII codebreaking estate where Alan Turing worked located?", "answers": ["Buckinghamshire"], "hop_type": "2-hop"}
+{"id": "demo_006", "data_source": "nq", "question": "Which paper introduced Group Relative Policy Optimization (GRPO)?", "answers": ["DeepSeekMath"], "hop_type": "1-hop"}
+{"id": "demo_007", "data_source": "nq", "question": "What stabilization mechanism in Search-R1 masks out externally retrieved information tokens during loss computation?", "answers": ["Retrieved Token Masking", "Retrieved token loss masking"], "hop_type": "1-hop"}
+{"id": "demo_008", "data_source": "nq", "question": "What attention mechanism introduced by Joshua Ainslie et al. partitions query heads into groups sharing a single key and value head?", "answers": ["Grouped-Query Attention", "GQA"], "hop_type": "1-hop"}

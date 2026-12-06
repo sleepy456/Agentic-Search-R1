@@ -1,0 +1,67 @@
+# Reference hyperparameters for Qwen3-4B multi-turn Search-R1 GRPO training on veRL.
+# Used as the canonical single-source reference by `scripts/train_grpo_*.sh` (Hydra CLI overrides).
+#
+# Hardware targets:
+#   - Full training (200-250 steps): 4 x A100-80G / A800-80G (or 4 x L20-48G with FSDP offload)
+#   - Smoke test (3-5 steps)       : 1 x A100-80G (`N_GPUS=1 TRAIN_BATCH_SIZE=16 PPO_MINI_BATCH=16`)
+
+experiment:
+  project_name: "Agentic-Search-R1"
+  base_model: "Qwen/Qwen3-4B"
+  total_training_steps: 220         # Early-stop window (200-250) to prevent late-stage GRPO collapse
+  save_freq: 50
+  test_freq: 25
+
+data:
+  train_files: "data/processed/train.parquet"
+  val_files: "data/processed/val.parquet"
+  train_batch_size: 128             # Number of prompts per RL step (total trajectories = 128 * 5 = 640)
+  val_batch_size: 256
+  max_prompt_length: 2048
+  max_response_length: 2048         # Total interleaved model + <information> budget
+  max_start_length: 1024
+  max_obs_length: 512               # Max tokens per <information> retrieval block
+
+algorithm:
+  adv_estimator: "grpo"             # Group Relative Policy Optimization (no Critic/Value model!)
+  kl_ctrl:
+    kl_coef: 0.001
+
+actor_rollout_ref:
+  model:
+    path: "Qwen/Qwen3-4B"
+    enable_gradient_checkpointing: true
+    use_remove_padding: true
+  actor:
+    optim:
+      lr: 1.0e-6
+      lr_warmup_steps_ratio: 0.05
+    ppo_mini_batch_size: 64
+    ppo_micro_batch_size_per_gpu: 8
+    clip_ratio: 0.2
+    use_kl_loss: true               # Direct KL penalty in actor loss (GRPO formulation)
+    kl_loss_coef: 0.001             # beta = 0.001 (Search-R1 Section 4.1); raise to 0.003 if collapse starts
+    kl_loss_type: "low_var_kl"
+    state_masking: true             # Retrieved Token Loss Masking (`info_loss_mask`): True in Main/Ours, False in Ablation!
+  rollout:
+    name: "vllm"
+    n: 5                            # Group size G = 5 rollouts per prompt (Search-R1 GRPO setup)
+    temperature: 1.0
+    gpu_memory_utilization: 0.60
+    tensor_model_parallel_size: 1
+  ref:
+    log_prob_micro_batch_size_per_gpu: 16
+    fsdp_config:
+      param_offload: true
+
+retriever:
+  url: "http://127.0.0.1:8000/retrieve"
+  topk: 3
+  max_turns: 4                      # Max <search> actions B = 4 (Search-R1 Algorithm 1)
+
+reward:
+  # Exp 1 & Exp 2: `verl_compute_score_em`
+  # Exp 3 (Ours) : `verl_compute_score_shaped`
+  custom_reward_path: "src/verl_integration/reward_fn.py"
+  baseline_fn: "verl_compute_score_em"
+  shaped_fn: "verl_compute_score_shaped"

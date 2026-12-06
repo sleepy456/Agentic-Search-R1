@@ -218,6 +218,14 @@ class LocalRetrieverClient:
     def stats(self) -> Dict[str, Any]:
         return self.index.get_stats()
 
+    def search(
+        self,
+        query: str,
+        topk: Optional[int] = None,
+        return_scores: bool = True,
+    ) -> List[Dict[str, Any]]:
+        return self.batch_search([query], topk=topk, return_scores=return_scores)[0]
+
     def batch_search(
         self,
         queries: Sequence[str],
@@ -263,6 +271,14 @@ class HTTPRetrieverClient:
         req = urllib.request.Request(f"{self.base_url}/stats", method="GET")
         with self._opener.open(req, timeout=self.timeout_sec) as resp:
             return json.loads(resp.read().decode("utf-8"))
+
+    def search(
+        self,
+        query: str,
+        topk: Optional[int] = None,
+        return_scores: bool = True,
+    ) -> List[Dict[str, Any]]:
+        return self.batch_search([query], topk=topk, return_scores=return_scores)[0]
 
     def batch_search(
         self,
