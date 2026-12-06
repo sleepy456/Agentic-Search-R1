@@ -14,6 +14,7 @@ Supported evaluation modes:
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 import json
 from pathlib import Path
@@ -347,6 +348,22 @@ def compute_extracted_answer(assistant_trace: str) -> Optional[str]:
     return analyze_trajectory(assistant_trace).extracted_answer
 
 
+def _print_running_progress(mode: str, results: Sequence[SampleEvalResult], total_count: int) -> None:
+    done = len(results)
+    if done == 0:
+        return
+    cur_em = sum(r.em for r in results) / done
+    cur_f1 = sum(r.f1 for r in results) / done
+    cur_s = sum(r.num_searches for r in results) / done
+    cur_ms = sum(r.latency_ms for r in results) / done
+    print(
+        f"[{mode.upper()} {done}/{total_count}] "
+        f"running_EM={cur_em:.4f} | running_F1={cur_f1:.4f} | "
+        f"avg_searches={cur_s:.2f} | avg_latency_ms={cur_ms:.1f}",
+        flush=True,
+    )
+
+
 def evaluate_dataset(
     records: Sequence[Dict[str, Any]],
     backend: GenerationBackend,
@@ -358,16 +375,18 @@ def evaluate_dataset(
     use_chatml_wrapper: bool = True,
     output_jsonl: Optional[Path | str] = None,
     log_every: int = 0,
+    num_workers: int = 1,
 ) -> tuple[EvalSummary, List[SampleEvalResult]]:
-    """Run evaluation across a dataset split and optionally save per-sample JSONL diagnostics."""
+    """Run evaluation across a dataset split (supports concurrent requests for `vllm` backend)."""
     if not records:
         raise ValueError("Cannot evaluate an empty record list.")
 
     total_count = len(records)
-    results: List[SampleEvalResult] = []
-    for idx, rec in enumerate(records):
+
+    def _eval_one(idx_rec: tuple[int, Dict[str, Any]]) -> SampleEvalResult:
+        idx, rec = idx_rec
         question, targets, source = _extract_question_and_targets(rec)
-        sample_res = run_single_example(
+        return run_single_example(
             question=question,
             gold_targets=targets,
             backend=backend,
@@ -380,19 +399,27 @@ def evaluate_dataset(
             index=idx,
             data_source=source,
         )
-        results.append(sample_res)
-        done = len(results)
-        if log_every > 0 and (done % log_every == 0 or done == total_count):
-            cur_em = sum(r.em for r in results) / done
-            cur_f1 = sum(r.f1 for r in results) / done
-            cur_s = sum(r.num_searches for r in results) / done
-            cur_ms = sum(r.latency_ms for r in results) / done
-            print(
-                f"[{mode.upper()} {done}/{total_count}] "
-                f"running_EM={cur_em:.4f} | running_F1={cur_f1:.4f} | "
-                f"avg_searches={cur_s:.2f} | avg_latency_ms={cur_ms:.1f}",
-                flush=True,
-            )
+
+    if num_workers <= 1:
+        results: List[SampleEvalResult] = []
+        for idx, rec in enumerate(records):
+            results.append(_eval_one((idx, rec)))
+            done = len(results)
+            if log_every > 0 and (done % log_every == 0 or done == total_count):
+                _print_running_progress(mode, results, total_count)
+    else:
+        ordered: List[Optional[SampleEvalResult]] = [None] * total_count
+        completed_list: List[SampleEvalResult] = []
+        with ThreadPoolExecutor(max_workers=num_workers) as pool:
+            futures = {pool.submit(_eval_one, (idx, rec)): idx for idx, rec in enumerate(records)}
+            for fut in as_completed(futures):
+                res = fut.result()
+                ordered[res.index] = res
+                completed_list.append(res)
+                done = len(completed_list)
+                if log_every > 0 and (done % log_every == 0 or done == total_count):
+                    _print_running_progress(mode, completed_list, total_count)
+        results = [r for r in ordered if r is not None]
 
     n = len(results)
     summary = EvalSummary(

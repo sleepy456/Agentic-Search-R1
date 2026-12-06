@@ -125,6 +125,7 @@ def main() -> None:
     parser.add_argument("--max-new-tokens", type=int, default=768)
     parser.add_argument("--max-samples", type=int, default=None)
     parser.add_argument("--log-every", type=int, default=10)
+    parser.add_argument("--num-workers", type=int, default=1, help="Concurrent worker threads (set 16-32 with --backend vllm).")
     parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "outputs" / "eval")
     args = parser.parse_args()
 
@@ -160,6 +161,7 @@ def main() -> None:
             max_new_tokens_per_turn=args.max_new_tokens,
             output_jsonl=out_file,
             log_every=args.log_every,
+            num_workers=args.num_workers,
         )
         print(f"[{m.upper()}] {json.dumps(asdict(summary), ensure_ascii=False)}")
 
