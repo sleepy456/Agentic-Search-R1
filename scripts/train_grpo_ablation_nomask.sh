@@ -10,5 +10,6 @@ export EXP_NAME="${EXP_NAME:-qwen3_4b_grpo_ablation_nomask}"
 export STATE_MASKING="False"
 export REWARD_FN_NAME="verl_compute_score_em"
 export TOTAL_STEPS="${TOTAL_STEPS:-180}"
+export SAVE_FREQ="${SAVE_FREQ:-90}"
 
 exec bash "${SCRIPT_DIR}/_launch_verl_grpo.sh" "$@"
