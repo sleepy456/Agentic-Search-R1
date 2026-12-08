@@ -126,8 +126,16 @@ run_one_phase() {
   echo "[Suite] Starting GRPO Training Phase: ${mode} (${exp_name}) at $(date '+%F %T')"
   echo "##################################################################"
   stop_background_daemons
-  AUTO_SHUTDOWN=0 bash scripts/autodl_run_experiment.sh "${mode}"
+  if [[ "${mode}" == "ours" && -f "/root/autodl-tmp/checkpoints/ours_step60_bf16/.ready" ]]; then
+    echo "[Suite] Resuming 'ours' for remaining 60 steps (Steps 61..120) from saved Step-60 BF16 checkpoint!"
+    AUTO_SHUTDOWN=0 MODEL_PATH="/root/autodl-tmp/checkpoints/ours_step60_bf16" TOTAL_STEPS=60 SAVE_FREQ=30 TEST_FREQ=30 bash scripts/autodl_run_experiment.sh "${mode}"
+  else
+    AUTO_SHUTDOWN=0 bash scripts/autodl_run_experiment.sh "${mode}"
+  fi
   run_post_rl_eval "${tag}" "${exp_name}" || echo "[WARN] Post-RL eval returned non-zero for ${tag}"
+  if [[ "${mode}" == "ours" && -f "outputs/post_rl_full600/${tag}/search_r1_results.jsonl" ]]; then
+    rm -rf "/root/autodl-tmp/checkpoints/ours_step60_bf16" || true
+  fi
   bundle_results
 }
 
