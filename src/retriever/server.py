@@ -164,16 +164,9 @@ def create_stdlib_http_server(
 
 def create_fastapi_app(index: BM25Index, default_topk: int = 3) -> Any:
     """Create an optional FastAPI ASGI application if `fastapi` is installed."""
-    from fastapi import FastAPI, HTTPException
-    from pydantic import BaseModel, Field
+    from fastapi import Body, FastAPI, HTTPException
 
     app = FastAPI(title="Agentic-Search-R1 Retrieval Server", version="0.1.0")
-
-    class RetrieveRequest(BaseModel):
-        queries: Optional[List[str]] = None
-        query: Optional[str] = None
-        topk: int = Field(default=default_topk, ge=1)
-        return_scores: bool = False
 
     @app.get("/health")
     def health() -> Dict[str, Any]:
@@ -188,11 +181,11 @@ def create_fastapi_app(index: BM25Index, default_topk: int = 3) -> Any:
         return index.get_stats()
 
     @app.post("/retrieve")
-    def retrieve(req: RetrieveRequest) -> Dict[str, Any]:
+    def retrieve(payload: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
         try:
             return handle_retrieve_request(
                 index,
-                payload=req.model_dump() if hasattr(req, "model_dump") else req.dict(),
+                payload=payload,
                 default_topk=default_topk,
             )
         except ValueError as exc:
