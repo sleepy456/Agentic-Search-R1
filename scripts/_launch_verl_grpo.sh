@@ -9,7 +9,9 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}"
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
-export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
+# Note: Do NOT set PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True here, as vLLM V1 CuMemAllocator
+# sleep-mode memory pool explicitly asserts `"expandable_segments:True" not in PYTORCH_CUDA_ALLOC_CONF`.
+unset PYTORCH_CUDA_ALLOC_CONF || true
 
 MODEL_PATH="${MODEL_PATH:-/root/autodl-tmp/models/Qwen3-4B}"
 if [[ ! -d "${MODEL_PATH}" ]]; then

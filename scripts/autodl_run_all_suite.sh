@@ -14,6 +14,7 @@ mkdir -p logs outputs/post_rl_full600 /root/autodl-tmp/checkpoints
 
 AUTO_SHUTDOWN_SUITE="${AUTO_SHUTDOWN:-1}"
 BUNDLE_PATH="/root/autodl-tmp/post_rl_results_bundle.tar.gz"
+SECONDS=0
 
 stop_background_daemons() {
   ps -ef | awk '/vllm serve|vllm\.entrypoints|serve_retriever\.py/ && !/awk/ {print $2}' | xargs -r kill -9 2>/dev/null || true
@@ -23,8 +24,28 @@ stop_background_daemons() {
 
 bundle_results() {
   tar -czf "${BUNDLE_PATH}" logs outputs/post_rl_full600 2>/dev/null || true
-  echo "[Suite] Updated results archive: ${BUNDLE_PATH} ($(du -h "${BUNDLE_PATH}" | awk '{print $1}'))"
+  echo "[Suite] Updated results archive: ${BUNDLE_PATH} ($(du -h "${BUNDLE_PATH}" 2>/dev/null | awk '{print $1}'))"
 }
+
+on_suite_exit() {
+  local rc=$?
+  stop_background_daemons || true
+  bundle_results || true
+  if [[ "${AUTO_SHUTDOWN_SUITE}" == "1" ]]; then
+    if [[ "${rc}" -eq 0 ]]; then
+      echo "[Auto-Shutdown] All experiments completed cleanly! Shutting down AutoDL in 30s..."
+      sleep 30
+      shutdown -h now
+    elif [[ "${SECONDS}" -ge 600 ]]; then
+      echo "[Auto-Shutdown] Unattended run exited with code ${rc} after ${SECONDS}s; shutting down in 60s to prevent idle GPU billing..."
+      sleep 60
+      shutdown -h now
+    else
+      echo "[Suite] Exited within startup window (${SECONDS}s, rc=${rc}); skipping shutdown for live debugging."
+    fi
+  fi
+}
+trap on_suite_exit EXIT
 
 run_post_rl_eval() {
   local tag="$1"
@@ -118,9 +139,3 @@ echo "=================================================================="
 echo "[Suite] ALL 3 GRPO EXPERIMENTS + FULL-600 EVALUATIONS COMPLETED at $(date '+%F %T')!"
 echo "        Results bundle saved at: ${BUNDLE_PATH}"
 echo "=================================================================="
-
-if [[ "${AUTO_SHUTDOWN_SUITE}" == "1" ]]; then
-  echo "[Auto-Shutdown] Shutting down AutoDL instance in 30 seconds to stop GPU billing..."
-  sleep 30
-  shutdown -h now
-fi
