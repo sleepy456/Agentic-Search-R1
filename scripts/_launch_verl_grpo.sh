@@ -25,19 +25,27 @@ RETRIEVER_URL="${RETRIEVER_URL:-http://127.0.0.1:8000/retrieve}"
 
 TRAIN_BATCH_SIZE="${TRAIN_BATCH_SIZE:-64}"
 PPO_MINI_BATCH="${PPO_MINI_BATCH:-32}"
-MICRO_BATCH_PER_GPU="${MICRO_BATCH_PER_GPU:-4}"
+if [[ "${N_GPUS}" -ge 4 ]]; then
+  MICRO_BATCH_PER_GPU="${MICRO_BATCH_PER_GPU:-8}"
+  LOGPROB_MICRO_BATCH_PER_GPU="${LOGPROB_MICRO_BATCH_PER_GPU:-16}"
+  REF_PARAM_OFFLOAD="${REF_PARAM_OFFLOAD:-False}"
+else
+  MICRO_BATCH_PER_GPU="${MICRO_BATCH_PER_GPU:-4}"
+  LOGPROB_MICRO_BATCH_PER_GPU="${LOGPROB_MICRO_BATCH_PER_GPU:-8}"
+  REF_PARAM_OFFLOAD="${REF_PARAM_OFFLOAD:-True}"
+fi
 ROLLOUT_N="${ROLLOUT_N:-5}"
 MAX_TURNS="${MAX_TURNS:-4}"
 TOPK="${TOPK:-3}"
-MAX_PROMPT_LEN="${MAX_PROMPT_LEN:-1536}"
-MAX_RESP_LEN="${MAX_RESP_LEN:-2048}"
-MAX_TURN_TOKENS="${MAX_TURN_TOKENS:-640}"
-MAX_OBS_LEN="${MAX_OBS_LEN:-512}"
+MAX_PROMPT_LEN="${MAX_PROMPT_LEN:-320}"
+MAX_RESP_LEN="${MAX_RESP_LEN:-1536}"
+MAX_TURN_TOKENS="${MAX_TURN_TOKENS:-512}"
+MAX_OBS_LEN="${MAX_OBS_LEN:-448}"
 LR="${LR:-1e-6}"
 KL_COEF="${KL_COEF:-0.001}"
-TOTAL_STEPS="${TOTAL_STEPS:-200}"
-SAVE_FREQ="${SAVE_FREQ:-100}"
-TEST_FREQ="${TEST_FREQ:-25}"
+TOTAL_STEPS="${TOTAL_STEPS:-120}"
+SAVE_FREQ="${SAVE_FREQ:-60}"
+TEST_FREQ="${TEST_FREQ:-30}"
 LOGGER_LIST="${LOGGER_LIST:-['console']}"
 CKPT_DIR="${CKPT_DIR:-/root/autodl-tmp/checkpoints/${EXP_NAME}}"
 
@@ -89,13 +97,13 @@ CMD=(
   actor_rollout_ref.rollout.temperature=1.0
   actor_rollout_ref.rollout.gpu_memory_utilization="${VLLM_MEM_UTIL}"
   actor_rollout_ref.rollout.tensor_model_parallel_size=1
-  actor_rollout_ref.rollout.log_prob_micro_batch_size_per_gpu=8
+  actor_rollout_ref.rollout.log_prob_micro_batch_size_per_gpu="${LOGPROB_MICRO_BATCH_PER_GPU}"
   +actor_rollout_ref.rollout.detokenize=True
   "+actor_rollout_ref.rollout.stop=['</search>','</answer>']"
   +actor_rollout_ref.rollout.include_stop_str_in_output=True
   +actor_rollout_ref.rollout.max_tokens="${MAX_TURN_TOKENS}"
-  actor_rollout_ref.ref.log_prob_micro_batch_size_per_gpu=8
-  actor_rollout_ref.ref.fsdp_config.param_offload=True
+  actor_rollout_ref.ref.log_prob_micro_batch_size_per_gpu="${LOGPROB_MICRO_BATCH_PER_GPU}"
+  actor_rollout_ref.ref.fsdp_config.param_offload="${REF_PARAM_OFFLOAD}"
   custom_reward_function.path="${REWARD_FILE}"
   custom_reward_function.name="${REWARD_FN_NAME}"
   +search_r1.retriever_url="${RETRIEVER_URL}"
