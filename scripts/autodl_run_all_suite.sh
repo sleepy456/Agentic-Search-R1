@@ -17,8 +17,18 @@ BUNDLE_PATH="/root/autodl-tmp/post_rl_results_bundle.tar.gz"
 SECONDS=0
 
 stop_background_daemons() {
-  ps -ef | awk '/vllm serve|vllm\.entrypoints|serve_retriever\.py/ && !/awk/ {print $2}' | xargs -r kill -9 2>/dev/null || true
+  ps -ef | awk '/VLLM|vllm|EngineCore|serve_retriever\.py|ray::/ && !/awk/ {print $2}' | xargs -r kill -9 2>/dev/null || true
   ray stop --force >/dev/null 2>&1 || true
+  nvidia-smi --query-compute-apps=pid --format=csv,noheader 2>/dev/null | tr -d ' ' | xargs -r kill -9 2>/dev/null || true
+  for _ in $(seq 1 15); do
+    local max_mem
+    max_mem="$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>/dev/null | sort -nr | head -n 1 | tr -d ' ' || echo 0)"
+    if [[ "${max_mem:-0}" -lt 1000 ]]; then
+      break
+    fi
+    nvidia-smi --query-compute-apps=pid --format=csv,noheader 2>/dev/null | tr -d ' ' | xargs -r kill -9 2>/dev/null || true
+    sleep 1
+  done
   sleep 2
 }
 
