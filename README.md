@@ -15,6 +15,8 @@
 | **Post-RL ②：`Binary EM + Loss Mask` (120 步，主方案)** | **`48.00%` / `59.54%`** | **`15.33%` / `22.86%`** | **`31.67%` / `41.20%`** | **`1.82`** | **`8.5%`** | `0.50%` |
 | **Post-RL ③：`Binary EM w/o Loss Mask` (90 步，消融)** | `52.00%` / `63.81%` | `13.67%` / `18.03%` | `32.83%` / `40.92%` | `2.15` | **`20.0%`** *(NQ 34.7%)* | `0.17%` |
 
+![Full 600-Sample Benchmark Comparison](./assets/fig1_benchmark_comparison.png)
+
 ### Aligned Loss Masking Ablation Curve (`Step 30 / 60 / 90`, Same Protocol)
 
 在完全对齐的训练期全量 600 题验证节点上，对比**屏蔽 `<information>` 检索词梯度（`state_masking=True`）**与**不屏蔽（`state_masking=False`）**：
@@ -24,6 +26,8 @@
 | **Step 30** | `35.67%` / `11.33%` / **`23.50%`** | `22.67%` / `5.33%` / **`14.00%`** | **`+9.50 pp`**（收敛显著提速） |
 | **Step 60** | `43.67%` / `13.33%` / **`28.50%`** | `42.33%` / `12.33%` / **`27.33%`** | **`+1.17 pp`** |
 | **Step 90** | `46.33%` / `16.00%` / **`31.17%`** | `45.67%` / `13.33%` / **`29.50%`** | **`+1.67 pp`** |
+
+![Aligned Loss Masking Ablation Curve](./assets/fig2_loss_masking_ablation.png)
 
 ---
 
@@ -41,6 +45,8 @@
   * **`Shaped Reward`（`0` 次检索，`EM = 0.0`，`strict_format = True`）**：在 `<think>` 中凭空捏造 *"Searching for 'narrator of Blackadder's Christmas Carol.' The information says the narrator is Edmund, played by David Walliams... born on 25 April 1972"* → 输出 `<answer>1972</answer>`。
   * **`Binary EM + Loss Mask`（`2` 次真实检索，`EM = 1.0`）**：第 1 跳 `<search>"Blackadder's Christmas Carol main characters"</search>` 锁定旁白演员 **Hugh Laurie** → 第 2 跳 `<search>Hugh Laurie birth date</search>` 查到出生日期 → 输出 `<answer>1959</answer>`。
 * 这一对照直观印证了 DeepSeek-R1 放弃复杂稠密塑形、坚持**极简可验证结果奖励（Minimalist Outcome Reward）**的设计原则。
+
+![Reward Hacking Trajectory Length Divergence and Paradox](./assets/fig3_reward_hacking_dynamics.png)
 
 ### 3. Retrieved Token Loss Masking 的真实价值与边界
 * 屏蔽 `<information>` 环境观察块梯度后，策略不再被外部文档的语言分布污染：**Step 30 验证 EM 领先 `+9.50 pp`**（`23.50% vs. 14.00%`），且在最终 600 题评测中将**重复检索率压降了 57.5%**（`20.0% → 8.5%`；在开放域 NQ 子集上，无 Mask 组重复检索率高达 **`34.7%`**、平均狂搜 `2.44 次/题`，导致 NQ F1 从 `22.86%` 跌至 `18.03%`）。
